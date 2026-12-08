@@ -58,7 +58,10 @@
           var activeT = window.__tabs.find(function(t) { return t.id === window.__activeTabId; });
           if (activeT) activeT.id = docId;
         }
-        var canEdit = isEditMode || data.isPublicWrite === true;
+        var me = window.__FIREBASE__ && window.__FIREBASE__.currentUser;
+        var myEmail = me && me.email ? me.email.toLowerCase() : '';
+        var isInvitedEditor = !!myEmail && (data.editorEmails || []).indexOf(myEmail) !== -1;
+        var canEdit = isEditMode || data.isPublicWrite === true || isInvitedEditor;
         var viewMode = canEdit ? 'split' : 'preview';
         if (window.__scriptAPI && window.__scriptAPI.setViewMode) {
           window.__scriptAPI.setViewMode(viewMode);

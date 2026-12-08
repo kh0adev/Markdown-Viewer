@@ -3,7 +3,7 @@
 // ========================================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
 import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
-import { getFirestore, doc, setDoc, getDoc, deleteDoc, serverTimestamp, collection, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+import { getFirestore, doc, setDoc, getDoc, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove, collection, query, where, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
 
 // Firebase config loaded from firebase-config.js
 const firebaseConfig = window.__FIREBASE_CONFIG__;
@@ -153,6 +153,31 @@ window.__FIREBASE_UPDATE_PERMISSIONS__ = async function(docId, isPublicRead, isP
   }
   const docRef = doc(db, "shared-docs", docId);
   await setDoc(docRef, { isPublicRead, isPublicWrite }, { merge: true });
+};
+
+// Share by e-mail (enforced by firestore.rules):
+//   sharedWithEmails — every invited email (viewers + editors), lower-case
+//   editorEmails     — invited emails allowed to edit
+window.__FIREBASE_SHARE_EMAILS__ = async function(docId, emails, role) {
+  if (!window.__FIREBASE__ || !window.__FIREBASE__.db) {
+    throw new Error("Firestore is not ready.");
+  }
+  const docRef = doc(db, "shared-docs", docId);
+  await updateDoc(docRef, {
+    sharedWithEmails: arrayUnion(...emails),
+    editorEmails: role === 'editor' ? arrayUnion(...emails) : arrayRemove(...emails),
+  });
+};
+
+window.__FIREBASE_UNSHARE_EMAILS__ = async function(docId, emails) {
+  if (!window.__FIREBASE__ || !window.__FIREBASE__.db) {
+    throw new Error("Firestore is not ready.");
+  }
+  const docRef = doc(db, "shared-docs", docId);
+  await updateDoc(docRef, {
+    sharedWithEmails: arrayRemove(...emails),
+    editorEmails: arrayRemove(...emails),
+  });
 };
 
 window.__FIREBASE_DOC_EXISTS__ = async function(docId, uid = window.__FIREBASE__.currentUser?.uid) {

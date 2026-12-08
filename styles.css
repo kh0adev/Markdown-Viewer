@@ -3301,10 +3301,109 @@ a:focus {
   border-color: var(--accent-color, #0969da);
 }
 
-.share-permission-restricted #share-permission-details {
+/* Restricted: hide the public-mode cards but keep the link, which invited
+   emails still need. */
+.share-permission-restricted #share-permission-details > *:not(#share-row) {
   display: none;
 }
 
+.share-email-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.share-email-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+}
+
+.share-email-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.share-email-role {
+  flex: 0 0 auto;
+}
+
+.share-email-add-btn {
+  flex-shrink: 0;
+  padding: 6px 12px;
+}
+
+.share-email-add-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.share-email-error {
+  font-size: 12px;
+  color: var(--color-danger-fg, #d73a49);
+  margin: 0;
+}
+
+.share-email-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.share-email-list:empty {
+  display: none;
+}
+
+.share-email-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-color);
+}
+
+.share-email-item > .bi {
+  color: var(--text-secondary, #57606a);
+}
+
+.share-email-address {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-email-remove {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, #57606a);
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.share-email-remove:hover {
+  color: var(--color-danger-fg, #d73a49);
+  background: var(--button-hover);
+}
+
+#share-email-mailto {
+  margin-left: 4px;
+  color: var(--accent-color);
+}
+
+.show-only-row #share-email-section,
 .show-only-row #share-public-permission-section,
 .show-only-row #share-permission-details > *:not(#share-row) { 
   display: none;

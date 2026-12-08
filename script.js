@@ -6515,6 +6515,7 @@ function updateShareUrlField() {
   shareSection.classList.add('share-permission-restricted');
   if (sharePermissionSelect) sharePermissionSelect.value = 'restricted';
   shareModeView.checked = true;
+  resetShareEmails();
 
   if (!window.isUserLoggedIn()) {
      if (typeof pako === 'undefined') {
@@ -6569,7 +6570,8 @@ function updateShareUrlField() {
       try {
         const docData = await loader(docId);
         if (docData) {
-          if(docData.ownerUid === window.__FIREBASE__.currentUser.uid){ 
+          if(docData.ownerUid === window.__FIREBASE__.currentUser.uid){
+          setShareEmailState(docId, docData);
           // Binding permission & mode từ isPublicRead/isPublicWrite
           if (docData.isPublicRead) {
             if (sharePermissionSelect) sharePermissionSelect.value = 'anyone';
@@ -6648,6 +6650,178 @@ function updateShareUrlField() {
       });
     }
   }
+
+  // ============================================
+  // Share by e-mail (owner only)
+  // ============================================
+  const shareEmailForm    = document.getElementById('share-email-form');
+  const shareEmailInput   = document.getElementById('share-email-input');
+  const shareEmailRole    = document.getElementById('share-email-role');
+  const shareEmailAddBtn  = document.getElementById('share-email-add-btn');
+  const shareEmailError   = document.getElementById('share-email-error');
+  const shareEmailList    = document.getElementById('share-email-list');
+  const shareEmailMailto  = document.getElementById('share-email-mailto');
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  let shareEmailState = { docId: null, emails: [], editors: [] };
+
+  function showShareEmailError(msg) {
+    shareEmailError.textContent = msg || '';
+    shareEmailError.hidden = !msg;
+  }
+
+  function resetShareEmails() {
+    shareEmailState = { docId: null, emails: [], editors: [] };
+    shareEmailInput.value = '';
+    shareEmailRole.value = 'viewer';
+    shareEmailMailto.hidden = true;
+    showShareEmailError('');
+    renderShareEmails();
+  }
+
+  function setShareEmailState(docId, docData) {
+    shareEmailState = {
+      docId: docId,
+      emails: (docData.sharedWithEmails || []).slice(),
+      editors: (docData.editorEmails || []).slice(),
+    };
+    renderShareEmails();
+  }
+
+  function renderShareEmails() {
+    shareEmailList.innerHTML = '';
+    shareEmailState.emails.forEach(function (email) {
+      const li = document.createElement('li');
+      li.className = 'share-email-item';
+
+      const icon = document.createElement('i');
+      icon.className = 'bi bi-person-circle';
+      icon.setAttribute('aria-hidden', 'true');
+
+      const label = document.createElement('span');
+      label.className = 'share-email-address';
+      label.textContent = email;
+      label.title = email;
+
+      const role = document.createElement('select');
+      role.className = 'share-public-select share-email-role';
+      role.setAttribute('aria-label', 'Quyền của ' + email);
+      role.innerHTML = '<option value="viewer">Xem</option><option value="editor">Sửa</option>';
+      role.value = shareEmailState.editors.includes(email) ? 'editor' : 'viewer';
+      role.addEventListener('change', function () {
+        inviteEmails([email], role.value, false);
+      });
+
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'share-email-remove';
+      remove.title = 'Xoá quyền truy cập';
+      remove.setAttribute('aria-label', 'Xoá quyền truy cập của ' + email);
+      remove.innerHTML = '<i class="bi bi-x-lg"></i>';
+      remove.addEventListener('click', function () {
+        removeEmail(email);
+      });
+
+      li.append(icon, label, role, remove);
+      shareEmailList.appendChild(li);
+    });
+  }
+
+  function parseEmailInput(raw) {
+    const list = raw.split(/[\s,;]+/).map(function (e) { return e.trim().toLowerCase(); }).filter(Boolean);
+    return Array.from(new Set(list));
+  }
+
+  function setShareEmailBusy(busy) {
+    shareEmailAddBtn.disabled = busy;
+    shareEmailInput.disabled = busy;
+    shareEmailList.querySelectorAll('select, button').forEach(function (el) { el.disabled = busy; });
+  }
+
+  function updateMailtoLink(emails) {
+    if (!emails.length) {
+      shareEmailMailto.hidden = true;
+      return;
+    }
+    const docId = shareEmailState.docId;
+    const canEdit = emails.every(function (e) { return shareEmailState.editors.includes(e); });
+    const url = 'https://markdown.com.vn?sharedoc=' + encodeURIComponent(docId) + (canEdit ? '&edit=1' : '');
+    const tab = window.__tabs && window.__tabs.find(function (t) { return t.id === docId; });
+    const title = tab ? tab.title : 'tài liệu';
+    shareEmailMailto.href = 'mailto:' + emails.map(encodeURIComponent).join(',') +
+      '?subject=' + encodeURIComponent('Mời xem "' + title + '" trên Markdown') +
+      '&body=' + encodeURIComponent('Mình đã chia sẻ tài liệu "' + title + '" với bạn:\n' + url +
+        '\n\nĐăng nhập Google bằng email này để mở.');
+    shareEmailMailto.hidden = false;
+  }
+
+  async function inviteEmails(emails, role, fromForm) {
+    const sharer = window.__FIREBASE_SHARE_EMAILS__;
+    if (!shareEmailState.docId || !sharer) {
+      showShareEmailError('Dịch vụ Cloud chưa sẵn sàng.');
+      return;
+    }
+    const myEmail = (window.__FIREBASE__.currentUser.email || '').toLowerCase();
+    if (emails.includes(myEmail)) {
+      showShareEmailError('Bạn đã là chủ sở hữu tài liệu này.');
+      return;
+    }
+    setShareEmailBusy(true);
+    try {
+      await sharer(shareEmailState.docId, emails, role);
+      emails.forEach(function (e) {
+        if (!shareEmailState.emails.includes(e)) shareEmailState.emails.push(e);
+        const i = shareEmailState.editors.indexOf(e);
+        if (role === 'editor' && i === -1) shareEmailState.editors.push(e);
+        if (role !== 'editor' && i !== -1) shareEmailState.editors.splice(i, 1);
+      });
+      showShareEmailError('');
+      if (fromForm) {
+        shareEmailInput.value = '';
+        updateMailtoLink(emails);
+      }
+    } catch (err) {
+      console.error('Failed to share by email:', err);
+      showShareEmailError('Không thể chia sẻ: ' + (err.code === 'permission-denied' ? 'không có quyền.' : (err.message || '')));
+    } finally {
+      setShareEmailBusy(false);
+      renderShareEmails();
+    }
+  }
+
+  async function removeEmail(email) {
+    const unsharer = window.__FIREBASE_UNSHARE_EMAILS__;
+    if (!shareEmailState.docId || !unsharer) return;
+    setShareEmailBusy(true);
+    try {
+      await unsharer(shareEmailState.docId, [email]);
+      shareEmailState.emails = shareEmailState.emails.filter(function (e) { return e !== email; });
+      shareEmailState.editors = shareEmailState.editors.filter(function (e) { return e !== email; });
+      showShareEmailError('');
+      shareEmailMailto.hidden = true;
+    } catch (err) {
+      console.error('Failed to remove email share:', err);
+      showShareEmailError('Không thể xoá quyền: ' + (err.message || ''));
+    } finally {
+      setShareEmailBusy(false);
+      renderShareEmails();
+    }
+  }
+
+  shareEmailForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const emails = parseEmailInput(shareEmailInput.value);
+    if (!emails.length) {
+      showShareEmailError('Nhập ít nhất một email.');
+      return;
+    }
+    const invalid = emails.filter(function (em) { return !EMAIL_RE.test(em); });
+    if (invalid.length) {
+      showShareEmailError('Email không hợp lệ: ' + invalid.join(', '));
+      return;
+    }
+    inviteEmails(emails, shareEmailRole.value, true);
+  });
 
   shareModeView.addEventListener('change', function () {
     syncShareCardStyles();

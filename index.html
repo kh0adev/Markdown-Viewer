@@ -691,6 +691,26 @@
             </div>
             <div class="modal-body">
               <div id="public-section" class="share-permission-restricted d-flex flex-column gap-3">
+                <div id="share-email-section" class="share-email-section">
+                  <label class="share-public-label" for="share-email-input">Mời qua email:</label>
+                  <form id="share-email-form" class="share-email-row" novalidate>
+                    <input type="text" id="share-email-input" class="rename-modal-input share-email-input"
+                      placeholder="email@vidu.com, email2@vidu.com" autocomplete="email" inputmode="email"
+                      aria-describedby="share-email-hint share-email-error" />
+                    <select id="share-email-role" class="share-public-select share-email-role" aria-label="Quyền của người được mời">
+                      <option value="viewer" selected>Xem</option>
+                      <option value="editor">Sửa</option>
+                    </select>
+                    <button type="submit" class="reset-modal-btn share-email-add-btn" id="share-email-add-btn">Mời</button>
+                  </form>
+                  <p id="share-email-error" class="share-email-error" role="alert" hidden></p>
+                  <ul id="share-email-list" class="share-email-list" aria-label="Người được mời"></ul>
+                  <p id="share-email-hint" class="share-modal-notice">
+                    <i class="bi bi-info-circle"></i>
+                    Người được mời đăng nhập Google bằng đúng email để mở liên kết bên dưới.
+                    <a href="#" id="share-email-mailto" hidden>Soạn email mời</a>
+                  </p>
+                </div>
                 <div class="share-public-permission" id="share-public-permission-section">
                   <label class="share-public-label" for="share-public-permission">Quyền truy cập:</label>
                   <select id="share-public-permission" class="share-public-select">
