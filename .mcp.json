@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "markdown-viewer": {
+      "command": "node",
+      "args": ["mcp-server/src/index.js"],
+      "env": {
+        "MARKDOWN_VIEWER_REFRESH_TOKEN": "${MARKDOWN_VIEWER_REFRESH_TOKEN:-}"
+      }
+    }
+  }
+}

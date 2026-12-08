@@ -14,3 +14,6 @@ Dockerfile
 # Exclude large demo assets not needed at runtime
 assets/live-peview.gif
 assets/*.gif
+mcp-server
+firestore.rules
+.mcp.json

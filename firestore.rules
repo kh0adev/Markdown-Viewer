@@ -1,0 +1,45 @@
+rules_version = '2';
+
+// Rules for the `shared-docs` collection used by the web app (auth.js) and
+// the MCP server (mcp-server/). Based on the live rules, plus per-email sharing:
+//   sharedWithEmails: string[]  — invited emails (viewers + editors), lower-case
+//   editorEmails:     string[]  — invited emails that may edit content/title
+// Deploy: firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /shared-docs/{docId} {
+
+      function signedIn() { return request.auth != null; }
+      function myEmail() {
+        return signedIn() && request.auth.token.email_verified == true
+          ? request.auth.token.email.lower() : '';
+      }
+      function isOwner() { return signedIn() && resource.data.ownerUid == request.auth.uid; }
+      function isInvited() { return myEmail() in resource.data.get('sharedWithEmails', []); }
+      function isEditor() { return myEmail() in resource.data.get('editorEmails', []); }
+      // Non-owners may only change the document body: never ownership,
+      // public permissions or the invite lists.
+      function onlyContentChanged() {
+        return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['content', 'hash', 'title', 'updatedAt']);
+      }
+
+      allow read: if !exists(/databases/$(database)/documents/shared-docs/$(docId))
+            || resource.data.get('isPublicRead', false) == true
+            || isOwner()
+            || isInvited();
+
+      allow create: if signedIn()
+                    && request.resource.data.ownerUid == request.auth.uid;
+
+      allow update: if
+            // Owner: may change everything except ownerUid
+            (isOwner() && request.resource.data.ownerUid == resource.data.ownerUid)
+            // Public-write link or invited editor: body only
+            || ((resource.data.get('isPublicWrite', false) == true || isEditor())
+                && onlyContentChanged());
+
+      allow delete: if isOwner();
+    }
+  }
+}

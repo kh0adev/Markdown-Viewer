@@ -28,6 +28,7 @@
 - [Ảnh chụp màn hình](#ảnh-chụp-màn-hình)
 - [Bắt đầu](#bắt-đầu)
 - [Sử dụng](#sử-dụng)
+- [MCP server cho Claude Code & agent](#mcp-server-cho-claude-code--agent)
 - [Dự án Firebase](#dự-án-firebase)
 - [Công nghệ sử dụng](#công-nghệ-sử-dụng)
 - [Trưng bày](#trưng-bày)
@@ -154,6 +155,12 @@ Bản production đang hoạt động tại **[https://markdown.com.vn/](https:/
 - `Ctrl/Cmd + T` → Tab mới
 - `Ctrl/Cmd + W` → Đóng tab
 - `Tab` → Thụt lề trong soạn thảo
+
+---
+
+## MCP server cho Claude Code & agent
+
+Thư mục [`mcp-server/`](mcp-server/README.md) cung cấp MCP server để Claude Code và các agent khác tạo link chia sẻ, lưu/đọc tài liệu đám mây và chia sẻ tài liệu theo email. Repo đã có sẵn `.mcp.json`: chạy `cd mcp-server && npm install` rồi mở Claude Code trong repo.
 
 ---
 
