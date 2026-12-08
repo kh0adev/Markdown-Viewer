@@ -6,10 +6,11 @@ chia sẻ theo email, đọc tài liệu người khác gửi.
 
 ## Tools
 
-| Tool | Cần token | Mô tả |
+| Tool | Cần đăng nhập | Mô tả |
 |---|---|---|
 | `create_share_link` | – | Tạo link `#share=` chứa nội dung nén trong URL (không lưu server) |
 | `read_shared_markdown` | – * | Đọc nội dung từ link `#share=`, `?sharedoc=` hoặc id |
+| `login` / `logout` | – | Đăng nhập qua trình duyệt / xoá đăng nhập trên máy |
 | `whoami` | ✓ | Tài khoản đang dùng |
 | `save_document` | ✓ | Tạo/cập nhật tài liệu đám mây, tuỳ chọn đặt quyền công khai và mời email |
 | `list_my_documents` | ✓ | Tài liệu của tôi |
@@ -19,68 +20,43 @@ chia sẻ theo email, đọc tài liệu người khác gửi.
 | `unshare_document_by_email` | ✓ | Thu hồi quyền của email |
 | `delete_document` | ✓ | Xoá tài liệu |
 
-\* Tài liệu công khai đọc được không cần token; tài liệu được mời theo email cần token của đúng email đó.
+\* Tài liệu công khai đọc được không cần đăng nhập; tài liệu được mời theo email cần đăng nhập đúng email đó.
 
 `markdown` có thể thay bằng `file_path` để agent gửi thẳng một file `.md` trên máy.
 
-## Cài đặt
+## Cài đặt (1 lần)
 
 ```bash
-cd mcp-server
-npm install
+cd mcp-server && npm install
+claude mcp add markdown-viewer --scope user -- node "$PWD/src/index.js"
 ```
 
-Cấu hình Firebase lấy từ `../firebase-config.js` (nếu có), hoặc biến môi trường
-`FIREBASE_API_KEY` và `FIREBASE_PROJECT_ID`.
+Trong repo này không cần lệnh `claude mcp add`: `.mcp.json` đã khai báo sẵn.
 
-## Kết nối
-
-**Claude Code**: repo đã có `.mcp.json` ở thư mục gốc, mở Claude Code trong repo là dùng được.
-Ở dự án khác:
-
-```bash
-claude mcp add markdown-viewer --scope user \
-  -e MARKDOWN_VIEWER_REFRESH_TOKEN=<token> \
-  -e FIREBASE_CONFIG_FILE=/đường/dẫn/Markdown-Viewer/firebase-config.js \
-  -- node /đường/dẫn/Markdown-Viewer/mcp-server/src/index.js
-```
-
-**Claude Desktop / Cursor / agent khác** (`claude_desktop_config.json`, `.cursor/mcp.json`, ...):
+Claude Desktop, Cursor và agent khác: thêm vào file cấu hình MCP
+(`claude_desktop_config.json`, `.cursor/mcp.json`...):
 
 ```json
 {
   "mcpServers": {
     "markdown-viewer": {
       "command": "node",
-      "args": ["/đường/dẫn/Markdown-Viewer/mcp-server/src/index.js"],
-      "env": {
-        "MARKDOWN_VIEWER_REFRESH_TOKEN": "<token>",
-        "FIREBASE_CONFIG_FILE": "/đường/dẫn/Markdown-Viewer/firebase-config.js"
-      }
+      "args": ["/đường/dẫn/Markdown-Viewer/mcp-server/src/index.js"]
     }
   }
 }
 ```
 
-## Lấy token
+## Đăng nhập
 
-Các tool đám mây hoạt động dưới tài khoản Google của bạn trên markdown.com.vn.
-Đăng nhập trên https://markdown.com.vn, mở DevTools → Console (Chrome) và chạy:
+Nói với agent *"đăng nhập markdown"* (tool `login`), hoặc chạy `node src/index.js login`.
+Trình duyệt mở markdown.com.vn, bạn bấm **Cho phép**, xong.
 
-```js
-const r = indexedDB.open('firebaseLocalStorageDb');
-r.onsuccess = () => {
-  const q = r.result.transaction('firebaseLocalStorage').objectStore('firebaseLocalStorage').getAll();
-  q.onsuccess = () => {
-    copy(q.result.find(x => x.value?.stsTokenManager).value.stsTokenManager.refreshToken);
-    console.log('Đã copy refresh token');
-  };
-};
-```
-
-Đặt giá trị vào `MARKDOWN_VIEWER_REFRESH_TOKEN` (ví dụ trong `~/.zshrc`). Token này
-cho toàn quyền với tài liệu của bạn: không commit, không chia sẻ. Đăng xuất trên web
-sẽ không thu hồi nó; muốn thu hồi, revoke phiên trong Firebase console.
+- Trang web gửi refresh token và cấu hình Firebase về MCP server qua `127.0.0.1`, server
+  lưu vào `~/.config/markdown-viewer-mcp/credentials.json` (quyền 600). Không cần biến môi trường.
+- Token cho toàn quyền với tài liệu của bạn. Đăng xuất: tool `logout` hoặc `node src/index.js logout`.
+- Biến môi trường vẫn được ưu tiên nếu đặt: `MARKDOWN_VIEWER_REFRESH_TOKEN`,
+  `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`. `MARKDOWN_VIEWER_NO_BROWSER=1` để không tự mở trình duyệt.
 
 ## Chia sẻ theo email
 

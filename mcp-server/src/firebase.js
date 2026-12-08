@@ -5,38 +5,49 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { encodeMarkdown } from './encoding.js';
+import { loadCredentials } from './credentials.js';
 
 const COLLECTION = 'shared-docs';
 
-// Config: env vars first, then ../firebase-config.js of the web app (gitignored).
-function loadConfig() {
-  let apiKey = process.env.FIREBASE_API_KEY;
-  let projectId = process.env.FIREBASE_PROJECT_ID;
-  if (!apiKey || !projectId) {
-    const here = dirname(fileURLToPath(import.meta.url));
-    const file = process.env.FIREBASE_CONFIG_FILE || join(here, '..', '..', 'firebase-config.js');
-    if (existsSync(file)) {
-      const src = readFileSync(file, 'utf8');
-      apiKey ||= src.match(/apiKey:\s*["']([^"']+)["']/)?.[1];
-      projectId ||= src.match(/projectId:\s*["']([^"']+)["']/)?.[1];
-    }
-  }
-  return { apiKey, projectId };
+// Config: env vars, then the browser login (credentials.json), then
+// ../firebase-config.js of the web app (gitignored). Read on every call so a
+// login made while the server runs takes effect immediately.
+function fileConfig() {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const file = process.env.FIREBASE_CONFIG_FILE || join(here, '..', '..', 'firebase-config.js');
+  if (!existsSync(file)) return {};
+  const src = readFileSync(file, 'utf8');
+  return {
+    apiKey: src.match(/apiKey:\s*["']([^"']+)["']/)?.[1],
+    projectId: src.match(/projectId:\s*["']([^"']+)["']/)?.[1],
+  };
 }
 
-const config = loadConfig();
+function getConfig() {
+  const creds = loadCredentials() || {};
+  const file = (process.env.FIREBASE_API_KEY && process.env.FIREBASE_PROJECT_ID) ? {} : fileConfig();
+  return {
+    apiKey: process.env.FIREBASE_API_KEY || creds.apiKey || file.apiKey,
+    projectId: process.env.FIREBASE_PROJECT_ID || creds.projectId || file.projectId,
+    refreshToken: process.env.MARKDOWN_VIEWER_REFRESH_TOKEN || creds.refreshToken,
+  };
+}
+
+// Without any config, fall back to the public production project so the
+// no-login tools (reading public docs) still work out of the box.
+const PUBLIC_DEFAULT = { projectId: 'markdown-com-vn' };
 
 export function isConfigured() {
-  return Boolean(config.apiKey && config.projectId);
+  const c = getConfig();
+  return Boolean(c.apiKey && c.projectId);
 }
 
 function requireConfig() {
-  if (!isConfigured()) {
-    throw new Error(
-      'Thiếu cấu hình Firebase. Đặt FIREBASE_API_KEY và FIREBASE_PROJECT_ID, ' +
-      'hoặc chạy server từ repo có firebase-config.js.'
-    );
+  const c = getConfig();
+  if (!c.apiKey || !c.projectId) {
+    throw new Error('Chưa đăng nhập. Gọi tool `login` để kết nối với markdown.com.vn.');
   }
+  return c;
 }
 
 // ---------------------------------------------------------------- auth
@@ -47,19 +58,20 @@ function decodeJwt(token) {
 }
 
 export function hasCredentials() {
-  return Boolean(process.env.MARKDOWN_VIEWER_REFRESH_TOKEN);
+  return Boolean(getConfig().refreshToken);
+}
+
+export function resetSession() {
+  session = null;
 }
 
 async function getSession() {
-  requireConfig();
-  const refreshToken = process.env.MARKDOWN_VIEWER_REFRESH_TOKEN;
+  const config = requireConfig();
+  const refreshToken = config.refreshToken;
   if (!refreshToken) {
-    throw new Error(
-      'Chưa đăng nhập: đặt biến môi trường MARKDOWN_VIEWER_REFRESH_TOKEN ' +
-      '(xem mcp-server/README.md, mục "Lấy token").'
-    );
+    throw new Error('Chưa đăng nhập. Gọi tool `login` để kết nối với markdown.com.vn.');
   }
-  if (session && session.expiresAt - 60_000 > Date.now()) return session;
+  if (session && session.refreshToken === refreshToken && session.expiresAt - 60_000 > Date.now()) return session;
 
   const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${config.apiKey}`, {
     method: 'POST',
@@ -67,9 +79,12 @@ async function getSession() {
     body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }),
   });
   const body = await res.json();
-  if (!res.ok) throw new Error(`Làm mới token thất bại: ${body.error?.message || res.status}`);
+  if (!res.ok) {
+    throw new Error(`Phiên đăng nhập hết hạn hoặc bị thu hồi (${body.error?.message || res.status}). Gọi tool \`login\` để đăng nhập lại.`);
+  }
   const claims = decodeJwt(body.id_token);
   session = {
+    refreshToken,
     idToken: body.id_token,
     uid: body.user_id,
     email: (claims.email || '').toLowerCase(),
@@ -115,15 +130,16 @@ function fromDocument(d) {
 
 // ---------------------------------------------------------- firestore io
 function dbRoot() {
-  return `projects/${config.projectId}/databases/(default)/documents`;
+  const c = getConfig();
+  return `projects/${c.projectId || PUBLIC_DEFAULT.projectId}/databases/(default)/documents`;
 }
 
 async function firestore(method, path, { body, auth = true } = {}) {
-  requireConfig();
+  const c = getConfig();
   const headers = { 'Content-Type': 'application/json' };
   if (auth && hasCredentials()) headers.Authorization = `Bearer ${(await getSession()).idToken}`;
-  const sep = path.includes('?') ? '&' : '?';
-  const res = await fetch(`https://firestore.googleapis.com/v1/${path}${sep}key=${config.apiKey}`, {
+  const key = c.apiKey ? `${path.includes('?') ? '&' : '?'}key=${c.apiKey}` : '';
+  const res = await fetch(`https://firestore.googleapis.com/v1/${path}${key}`, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,

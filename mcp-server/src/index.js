@@ -10,6 +10,26 @@ import {
   buildHashShareUrl, buildDocShareUrl, decodeMarkdown, parseShareInput, MAX_SHARE_URL_LENGTH,
 } from './encoding.js';
 import * as fb from './firebase.js';
+import { startLogin } from './login.js';
+import { clearCredentials, CREDENTIALS_FILE } from './credentials.js';
+
+// `node src/index.js login` — log in from a terminal without an agent.
+if (process.argv[2] === 'login') {
+  const { url, opened, done } = await startLogin();
+  console.log(opened ? `Đã mở trình duyệt. Nếu không thấy, mở: ${url}` : `Mở link này để đăng nhập: ${url}`);
+  try {
+    console.log(`Đã đăng nhập: ${await done}\nLưu tại ${CREDENTIALS_FILE}`);
+    process.exit(0);
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
+}
+if (process.argv[2] === 'logout') {
+  clearCredentials();
+  console.log('Đã đăng xuất.');
+  process.exit(0);
+}
 
 const server = new McpServer({ name: 'markdown-viewer', version: '1.0.0' });
 
@@ -72,7 +92,7 @@ tool(
 tool(
   'read_shared_markdown',
   'Đọc nội dung Markdown từ link markdown.com.vn (#share=... hoặc ?sharedoc=...) hoặc từ id tài liệu. ' +
-  'Tài liệu đám mây cần công khai, hoặc đã được chia sẻ với email của bạn (khi có token).',
+  'Tài liệu đám mây cần công khai, hoặc đã được chia sẻ với email của bạn (sau khi login).',
   { url_or_id: z.string().describe('Link chia sẻ hoặc id tài liệu') },
   async ({ url_or_id }) => {
     const parsed = parseShareInput(url_or_id);
@@ -82,7 +102,26 @@ tool(
   },
 );
 
-// ------------------------------------------------- needs refresh token
+// ---------------------------------------------------------------- login
+tool(
+  'login',
+  'Đăng nhập markdown.com.vn: mở trình duyệt để người dùng bấm "Cho phép". Trả về ngay; ' +
+  'sau khi người dùng xác nhận, gọi whoami để kiểm tra. Chỉ cần làm một lần trên mỗi máy.',
+  {},
+  async () => {
+    const { url, opened, alreadyPending } = await startLogin({ onSuccess: () => fb.resetSession() });
+    const how = opened && !alreadyPending ? 'Đã mở trình duyệt.' : 'Hãy mở link sau trong trình duyệt:';
+    return text(`${how}\n${url}\n\nĐăng nhập Google (nếu cần) và bấm "Cho phép". Link hết hạn sau 5 phút.`);
+  },
+);
+
+tool('logout', 'Xoá thông tin đăng nhập markdown.com.vn đã lưu trên máy này.', {}, async () => {
+  clearCredentials();
+  fb.resetSession();
+  return text('Đã đăng xuất.');
+});
+
+// ------------------------------------------------------- needs login
 tool('whoami', 'Cho biết tài khoản markdown.com.vn mà MCP server đang dùng.', {}, async () => json(await fb.whoami()));
 
 tool(
