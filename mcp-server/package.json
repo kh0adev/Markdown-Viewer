@@ -1,23 +1,44 @@
 {
   "name": "markdown-viewer-mcp",
   "version": "1.0.0",
-  "description": "MCP server for markdown.com.vn: share and read Markdown documents from Claude Code and other agents",
+  "description": "Share Markdown as online docs on markdown.com.vn from Claude Code, Cursor and other MCP agents: /markdown command, share by link or email.",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "claude-code",
+    "markdown",
+    "share",
+    "cursor"
+  ],
+  "homepage": "https://github.com/kh0adev/Markdown-Viewer/blob/main/wiki/MCP-Agent-Guide.md",
+  "bugs": {
+    "url": "https://github.com/kh0adev/Markdown-Viewer/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kh0adev/Markdown-Viewer.git",
+    "directory": "mcp-server"
+  },
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "markdown-viewer-mcp": "src/index.js"
   },
   "main": "src/index.js",
   "files": [
-    "src"
+    "src",
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "start": "node src/index.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "prepublishOnly": "npm test"
   },
   "engines": {
     "node": ">=18"
   },
-  "license": "Apache-2.0",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.6.7"

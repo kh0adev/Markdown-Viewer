@@ -11,24 +11,12 @@ import {
 } from './encoding.js';
 import * as fb from './firebase.js';
 import { startLogin } from './login.js';
-import { clearCredentials, CREDENTIALS_FILE } from './credentials.js';
+import { clearCredentials } from './credentials.js';
+import { CLI_COMMANDS, runCli, shareInstructions } from './cli.js';
 
-// `node src/index.js login` — log in from a terminal without an agent.
-if (process.argv[2] === 'login') {
-  const { url, opened, done } = await startLogin();
-  console.log(opened ? `Đã mở trình duyệt. Nếu không thấy, mở: ${url}` : `Mở link này để đăng nhập: ${url}`);
-  try {
-    console.log(`Đã đăng nhập: ${await done}\nLưu tại ${CREDENTIALS_FILE}`);
-    process.exit(0);
-  } catch (e) {
-    console.error(e.message);
-    process.exit(1);
-  }
-}
-if (process.argv[2] === 'logout') {
-  clearCredentials();
-  console.log('Đã đăng xuất.');
-  process.exit(0);
+// Terminal commands (install, share, login, logout); no argument = MCP server.
+if (CLI_COMMANDS.includes(process.argv[2])) {
+  await runCli(process.argv.slice(2));
 }
 
 const server = new McpServer({ name: 'markdown-viewer', version: '1.0.0' });
@@ -127,7 +115,8 @@ tool('whoami', 'Cho biết tài khoản markdown.com.vn mà MCP server đang dù
 tool(
   'save_document',
   'Lưu Markdown lên đám mây markdown.com.vn (tạo mới, hoặc cập nhật khi truyền doc_id) và trả về link ?sharedoc=. ' +
-  'Có thể đặt quyền công khai và mời email ngay trong một lần gọi.',
+  'Có thể đặt quyền công khai và mời email ngay trong một lần gọi. Nếu người dùng chưa nói share cho ai, ' +
+  'hỏi trước: tất cả (ai có link xem / sửa) hay chỉ danh sách email (kèm quyền xem/sửa).',
   {
     ...contentSchema,
     title: z.string().optional().describe('Tiêu đề tài liệu'),
@@ -184,5 +173,14 @@ tool('delete_document', 'Xoá vĩnh viễn tài liệu đám mây (chỉ chủ s
     await fb.deleteDocument(doc_id);
     return text(`Đã xoá ${doc_id}`);
   });
+
+server.registerPrompt(
+  'share',
+  {
+    description: 'Đăng Markdown lên markdown.com.vn và trả về link (hỏi share cho tất cả hay danh sách email)',
+    argsSchema: { args: z.string().optional().describe('File .md, email, "sửa" / "riêng tư"…') },
+  },
+  ({ args }) => ({ messages: [{ role: 'user', content: { type: 'text', text: shareInstructions(args) } }] }),
+);
 
 await server.connect(new StdioServerTransport());

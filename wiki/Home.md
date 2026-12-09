@@ -30,6 +30,7 @@ Then open **http://localhost:8080** in your browser.
 | [Installation](Installation) | Set up the application on Web, Docker, or Desktop |
 | [Usage Guide](Usage-Guide) | Learn how to write, preview, import, and export |
 | [Features](Features) | Explore all supported features in detail |
+| [MCP Agent Guide](MCP-Agent-Guide) | Connect Claude Code and other AI agents to share Markdown (Vietnamese) |
 | [Markdown Reference](Markdown-Reference) | Complete syntax reference for all supported elements |
 | [Development Journey](Development-Journey) | Evolution of the project from the original prototype to today |
 | [Desktop App](Desktop-App) | Build and run the native desktop application |

@@ -160,7 +160,15 @@ Bản production đang hoạt động tại **[https://markdown.com.vn/](https:/
 
 ## MCP server cho Claude Code & agent
 
-Thư mục [`mcp-server/`](mcp-server/README.md) cung cấp MCP server để Claude Code và các agent khác tạo link chia sẻ, lưu/đọc tài liệu đám mây và chia sẻ tài liệu theo email. Repo đã có sẵn `.mcp.json`: chạy `cd mcp-server && npm install` rồi mở Claude Code trong repo.
+Share Markdown thành tài liệu online ngay từ Claude Code, Cursor, VS Code hoặc terminal, không cần copy nội dung hay gửi file:
+
+```bash
+npx -y markdown-viewer-mcp install   # cài cho mọi repo + lệnh /markdown + đăng nhập
+```
+
+Sau đó, trong Claude Code ở repo bất kỳ: `/markdown docs/plan.md`. Claude hỏi share cho tất cả hay danh sách email, rồi trả về link. Từ terminal: `npx -y markdown-viewer-mcp share docs/plan.md`.
+
+Xem [hướng dẫn sử dụng](wiki/MCP-Agent-Guide.md) · mã nguồn trong [`mcp-server/`](mcp-server/README.md) · [npm](https://www.npmjs.com/package/markdown-viewer-mcp).
 
 ---
 

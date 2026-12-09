@@ -1,83 +1,101 @@
-# Markdown Viewer MCP server
+# markdown-viewer-mcp
 
-MCP server (stdio) cho phép Claude Code, Claude Desktop, Cursor và các agent hỗ trợ MCP
-chia sẻ và đọc tài liệu Markdown của **markdown.com.vn**: tạo link, lưu lên đám mây,
-chia sẻ theo email, đọc tài liệu người khác gửi.
-
-## Tools
-
-| Tool | Cần đăng nhập | Mô tả |
-|---|---|---|
-| `create_share_link` | – | Tạo link `#share=` chứa nội dung nén trong URL (không lưu server) |
-| `read_shared_markdown` | – * | Đọc nội dung từ link `#share=`, `?sharedoc=` hoặc id |
-| `login` / `logout` | – | Đăng nhập qua trình duyệt / xoá đăng nhập trên máy |
-| `whoami` | ✓ | Tài khoản đang dùng |
-| `save_document` | ✓ | Tạo/cập nhật tài liệu đám mây, tuỳ chọn đặt quyền công khai và mời email |
-| `list_my_documents` | ✓ | Tài liệu của tôi |
-| `list_shared_with_me` | ✓ | Tài liệu người khác chia sẻ với email của tôi |
-| `set_public_access` | ✓ | `private` / `view` / `edit` cho ai có link |
-| `share_document_by_email` | ✓ | Mời email với quyền `viewer` hoặc `editor` |
-| `unshare_document_by_email` | ✓ | Thu hồi quyền của email |
-| `delete_document` | ✓ | Xoá tài liệu |
-
-\* Tài liệu công khai đọc được không cần đăng nhập; tài liệu được mời theo email cần đăng nhập đúng email đó.
-
-`markdown` có thể thay bằng `file_path` để agent gửi thẳng một file `.md` trên máy.
+Share Markdown thành tài liệu online trên [markdown.com.vn](https://markdown.com.vn), ngay từ Claude Code, Cursor, VS Code hoặc terminal. Không cần copy nội dung hay gửi file.
 
 ## Cài đặt (1 lần)
 
 ```bash
-cd mcp-server && npm install
-claude mcp add markdown-viewer --scope user -- node "$PWD/src/index.js"
+npx -y markdown-viewer-mcp install
 ```
 
-Trong repo này không cần lệnh `claude mcp add`: `.mcp.json` đã khai báo sẵn.
+Lệnh này:
 
-Claude Desktop, Cursor và agent khác: thêm vào file cấu hình MCP
-(`claude_desktop_config.json`, `.cursor/mcp.json`...):
+1. cài MCP server cho Claude Code ở **mọi repo**;
+2. tạo lệnh **`/markdown`**;
+3. mở trình duyệt để bạn đăng nhập Google và bấm **Cho phép**.
+
+Cần [Node.js](https://nodejs.org) 18 trở lên.
+
+## Dùng trong Claude Code
+
+```
+/markdown docs/plan.md                       → hỏi share cho tất cả hay danh sách email
+/markdown docs/plan.md an@cty.vn sửa          → mời email, quyền sửa
+/markdown README.md tất cả                    → ai có link đều xem
+/markdown                                     → share Markdown Claude vừa viết
+```
+
+Bạn cũng có thể nói bằng câu thường: *"đọc link https://markdown.com.vn?sharedoc=… và tóm tắt"*, *"liệt kê tài liệu người khác share cho tôi"*, *"thu hồi quyền của an@cty.vn"*.
+
+## Dùng từ terminal
+
+```bash
+npx -y markdown-viewer-mcp share docs/plan.md
+```
+
+Lệnh hỏi share cho ai, in link và copy sẵn vào clipboard. Muốn bỏ qua câu hỏi, ghi luôn tuỳ chọn:
+
+| Tuỳ chọn | Ý nghĩa |
+|---|---|
+| `--email a@x.vn,b@y.vn` | Chỉ các email này (tài liệu riêng tư) |
+| `--editor` | Người được mời được sửa (mặc định: xem) |
+| `--edit` | Ai có link đều sửa được |
+| `--private` | Chỉ bạn và người được mời |
+| `--title "..."` | Tiêu đề (mặc định: heading `#` đầu tiên) |
+| `--quick` | Link nhanh `#share=`, không lưu lên đám mây, không cần đăng nhập |
+
+Các lệnh khác: `login`, `logout`, `help`.
+
+## Agent khác (Claude Desktop, Cursor, VS Code…)
 
 ```json
 {
   "mcpServers": {
     "markdown-viewer": {
-      "command": "node",
-      "args": ["/đường/dẫn/Markdown-Viewer/mcp-server/src/index.js"]
+      "command": "npx",
+      "args": ["-y", "markdown-viewer-mcp"]
     }
   }
 }
 ```
 
-## Đăng nhập
+VS Code dùng khoá `"servers"` thay cho `"mcpServers"`, và thêm `"type": "stdio"`. Sau khi thêm, nói với agent *"đăng nhập markdown"*. Server có prompt **`share`**, tác dụng giống `/markdown`.
 
-Nói với agent *"đăng nhập markdown"* (tool `login`), hoặc chạy `node src/index.js login`.
-Trình duyệt mở markdown.com.vn, bạn bấm **Cho phép**, xong.
+## Tools
 
-- Trang web gửi refresh token và cấu hình Firebase về MCP server qua `127.0.0.1`, server
-  lưu vào `~/.config/markdown-viewer-mcp/credentials.json` (quyền 600). Không cần biến môi trường.
-- Token cho toàn quyền với tài liệu của bạn. Đăng xuất: tool `logout` hoặc `node src/index.js logout`.
-- Biến môi trường vẫn được ưu tiên nếu đặt: `MARKDOWN_VIEWER_REFRESH_TOKEN`,
-  `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`. `MARKDOWN_VIEWER_NO_BROWSER=1` để không tự mở trình duyệt.
+| Tool | Cần đăng nhập | Mô tả |
+|---|:---:|---|
+| `create_share_link` | | Link `#share=`: nội dung nén trong URL, không lưu server |
+| `read_shared_markdown` | * | Đọc nội dung từ link `#share=`, `?sharedoc=` hoặc id |
+| `login` / `logout` | | Đăng nhập qua trình duyệt / xoá đăng nhập trên máy |
+| `whoami` | ✓ | Tài khoản đang dùng |
+| `save_document` | ✓ | Tạo hoặc cập nhật tài liệu, đặt quyền, mời email |
+| `list_my_documents` | ✓ | Tài liệu của tôi |
+| `list_shared_with_me` | ✓ | Tài liệu được chia sẻ với email của tôi |
+| `set_public_access` | ✓ | Quyền theo link: `private` / `view` / `edit` |
+| `share_document_by_email` | ✓ | Mời email với quyền `viewer` / `editor` |
+| `unshare_document_by_email` | ✓ | Thu hồi quyền của email |
+| `delete_document` | ✓ | Xoá tài liệu |
 
-## Chia sẻ theo email
+\* Tài liệu công khai đọc được không cần đăng nhập.
 
-`share_document_by_email` ghi vào tài liệu hai trường:
+## Bảo mật
 
-- `sharedWithEmails`: mọi email được mời (viewer và editor)
-- `editorEmails`: email được sửa nội dung/tiêu đề
+- Agent có quyền như bạn với tài liệu trên markdown.com.vn. Chỉ kết nối với agent bạn tin tưởng.
+- Khi đăng nhập, trang web chỉ gửi token về `127.0.0.1` trên máy bạn, kèm mã dùng một lần hết hạn sau 5 phút. Token được lưu ở `~/.config/markdown-viewer-mcp/credentials.json` (quyền 600). Xoá bằng `logout`.
+- Link `#share=` chứa toàn bộ nội dung: ai có link là đọc được.
 
-Người được mời mở link `https://markdown.com.vn?sharedoc=<id>` và đăng nhập Google bằng
-đúng email đó. Server **không tự gửi mail**: tool trả về link để bạn (hoặc agent) gửi đi.
+Hướng dẫn đầy đủ: [MCP Agent Guide](https://github.com/kh0adev/Markdown-Viewer/blob/main/wiki/MCP-Agent-Guide.md).
 
-Quyền được Firestore thực thi qua `../firestore.rules`. Phải deploy rules này thì người
-được mời mới mở được tài liệu:
+---
+
+## Phát triển
 
 ```bash
-firebase deploy --only firestore:rules
+cd mcp-server && npm install && npm test
+node src/index.js help
 ```
 
-
-## Test
-
-```bash
-npm test
-```
+- Biến môi trường (ưu tiên hơn đăng nhập đã lưu): `MARKDOWN_VIEWER_REFRESH_TOKEN`, `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_CONFIG_FILE`, `MARKDOWN_VIEWER_CONFIG_DIR`, `MARKDOWN_VIEWER_BASE_URL`; `MARKDOWN_VIEWER_NO_BROWSER=1` để không tự mở trình duyệt.
+- Share theo email dùng hai trường `sharedWithEmails` / `editorEmails` trên `shared-docs`, được thực thi bởi [`firestore.rules`](https://github.com/kh0adev/Markdown-Viewer/blob/main/firestore.rules).
+- Publish: `npm version patch && npm publish` (chạy test trước khi publish).
